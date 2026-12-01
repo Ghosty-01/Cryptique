@@ -2,3 +2,15 @@
 __pycache__/
 *.pyc
 *.enc
+*.egg-info/
+build/
+dist/
+
+
+# Throwaway test files
+
+test.txt
+test.txt.enc
+test_back.txt
+*.enc
+*.dec
