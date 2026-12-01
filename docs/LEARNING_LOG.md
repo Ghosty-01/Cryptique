@@ -66,3 +66,67 @@
 
 ### Next
 - Build the CLI: argparse subcommands, hidden passphrase prompt, friendly errors, pyproject.toml so `cryptique` works as a command
+
+
+
+
+## Day 4: CLI, installable command, banner (2 Dec 2026)
+
+### Goal
+Turn the cipher module (`kdf.py` + `cipher.py`) into a real command-line tool: `cryptique encrypt <file>` / `cryptique decrypt <file>`.
+
+### What I built
+- `cryptique/cli.py`: argparse with `encrypt` and `decrypt` subcommands, `-o/--output`, `--force`, and a global `--no-banner` flag.
+- Hidden passphrase prompt with `getpass`. Encrypt asks twice, decrypt asks once.
+- Overwrite protection: refuses to overwrite an existing output file unless `--force` is given. The check runs before the passphrase prompt.
+- Clean Ctrl+C handling: `main()` wraps `run()` and exits with code 130 ("Cancelled.").
+- `pyproject.toml` with a `[project.scripts]` entry point, installed with `pip install -e .`, so `cryptique` works from any folder while the venv is active.
+- `cryptique/banner.py`: figlet "slant" ASCII banner, printed to stderr and only when stderr is a real terminal.
+- `.gitignore` for `.venv/`, `*.egg-info/`, `__pycache__/`, `*.enc`, `*.dec` and throwaway test files.
+
+### Concepts learned
+1. **The passphrase is never stored.** The `.enc` file holds salt + nonce + ciphertext + GCM tag. To decrypt, the program reads the salt, re-derives the key from the typed passphrase, and tries to decrypt. A forgotten passphrase means the data is gone, by design.
+2. **`getpass`** only hides the typing and keeps it out of shell history. The passphrase still exists in memory briefly while scrypt runs.
+3. **Wrong passphrase detection.** A wrong passphrase gives a wrong key, so the GCM tag check fails (`InvalidTag`). `cipher.py` re-raises this as `ValueError`, and the CLI catches that specific exception and prints a friendly message.
+4. **Catch specific exceptions.** `except Exception` hides real bugs. Catching `ValueError` and `FileNotFoundError` separately keeps genuine errors visible.
+5. **Encrypt confirms the passphrase, decrypt does not.** A typo during encryption would lock me out permanently. A typo during decryption is just a retry.
+6. **Entry points and editable installs.** `[project.scripts]` maps the `cryptique` command to `cryptique.cli:main`. `-e` means edits to the source take effect without reinstalling.
+7. **stderr vs stdout, and `isatty()`.** The banner goes to stderr and only shows in an interactive terminal, so piping or scripting the tool never gets art mixed into real output.
+8. **`.gitignore` only affects untracked files.** Already-tracked files need `git rm --cached`.
+
+### Problems hit and how I fixed them
+| Problem | Cause | Fix |
+|---|---|---|
+| `ModuleNotFoundError: No module named 'cryptique'` | Ran `python -m cryptique.cli` from inside the package folder | Run from the project root, the folder that contains `cryptique/` |
+| "Encrypted -> test.txt.enc" printed but no file existed | The encrypt call was still a placeholder comment | Imported and called `encrypt_file` / `decrypt_file` |
+| File encrypted twice, success printed twice | New `try` block was added on top of the old lines | Deleted the old duplicate lines |
+| Traceback on Ctrl+C at the prompt | `KeyboardInterrupt` was not handled | Wrapped `run()` in `main()` with an `except KeyboardInterrupt` |
+| `IndentationError` after adding the banner | Two lines indented 8 and 5 spaces instead of 4 | Fixed the indentation |
+| Figlet art looked wrong inside `banner.py` | Editor altered whitespace when pasting | Wrote the figlet output into the file with a script, and used a raw string `r"""` |
+
+### Test results
+- Encrypt then decrypt round trip returned the original text.
+- Wrong passphrase gave "Decryption failed: wrong passphrase or corrupted data." with no traceback.
+- `pip install -e .` worked, and `cryptique` runs from any directory.
+
+### Git
+Commits made or planned today:
+- Add CLI with encrypt/decrypt subcommands and installable entry point
+- Add .gitignore
+- Add startup banner with --no-banner flag
+
+### Useful commands
+```
+python -m cryptique.cli encrypt test.txt      # run from project root
+pip install -e .                              # editable install
+cryptique --no-banner encrypt test.txt --force
+cryptique decrypt test.txt.enc -o back.txt
+figlet -f slant CRYPTIQUE
+git rm --cached <file>                        # untrack without deleting
+```
+
+### Status
+Cipher half of the toolkit is complete: passphrase to key to encrypted file, usable as a real command.
+
+### Next
+Stego half: how LSB embedding and extraction work, then the `stego` subcommand, then the combined `secure` pipeline.
