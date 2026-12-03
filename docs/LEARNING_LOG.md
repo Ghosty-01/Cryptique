@@ -172,6 +172,7 @@ Add the steganography half: hide data inside an image, get it back out, and conn
 - `embed` on `Arcane.png` changed pixel values by at most 1, for example `(15, 30, 37)` became `(14, 30, 36)`.
 - `extract` on the embedded image returned `b'Hello'`.
 - Full pipeline: `hide` then `reveal` returned the original secret text.
+- reveal with a wrong passphrase and reveal on an image with no hidden data both print a friendly error with no traceback.
 
 ### Useful commands
 ```
