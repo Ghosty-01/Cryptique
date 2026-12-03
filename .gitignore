@@ -14,3 +14,9 @@ test.txt.enc
 test_back.txt
 *.enc
 *.dec
+
+Arcane.png
+secret.txt
+#secret_back.txt
+Arcane_secret.png
+Arcane_hidden.png
