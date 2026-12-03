@@ -1,6 +1,6 @@
 # Cryptique
 
-A command-line toolkit for protecting data with a passphrase. The cipher half is complete: it encrypts and decrypts files using **scrypt** key derivation and **AES-256-GCM**. Steganography (hiding data inside images) is planned next.
+A command-line toolkit for protecting data with a passphrase. It encrypts files using **scrypt** key derivation and **AES-256-GCM**, and it can hide the encrypted result inside a PNG image using **LSB steganography**.
 
 > Built as a learning and portfolio project. Day-by-day notes are in [`docs/LEARNING_LOG.md`](docs/LEARNING_LOG.md).
 
@@ -10,9 +10,10 @@ A command-line toolkit for protecting data with a passphrase. The cipher half is
 |---|---|
 | Cipher: passphrase to key (scrypt) | Done |
 | Cipher: AES-256-GCM encrypt/decrypt | Done |
-| CLI (`encrypt`, `decrypt`) | Done |
-| Stego: LSB embed/extract in images | Planned |
-| Secure: combined encrypt + embed pipeline | Planned |
+| CLI: `encrypt`, `decrypt` | Done |
+| Stego: LSB embed/extract in PNG images | Done |
+| CLI: `hide`, `reveal` (encrypt + embed pipeline) | Done |
+| Automated tests | Planned |
 
 ## Install
 
@@ -30,6 +31,8 @@ After this, the `cryptique` command is available whenever the virtual environmen
 
 ## Usage
 
+### Encrypt and decrypt files
+
 ```bash
 # Encrypt (asks for the passphrase twice)
 cryptique encrypt notes.txt            # writes notes.txt.enc
@@ -37,32 +40,60 @@ cryptique encrypt notes.txt            # writes notes.txt.enc
 # Decrypt
 cryptique decrypt notes.txt.enc        # writes notes.txt.dec
 cryptique decrypt notes.txt.enc -o notes_back.txt
-
-# Overwrite an existing output file
-cryptique encrypt notes.txt --force
-
-# Hide the startup banner
-cryptique --no-banner encrypt notes.txt
 ```
+
+### Hide a file inside an image
+
+```bash
+# Encrypt a file and hide it in a PNG
+cryptique hide cover.png secret.txt -o cover_hidden.png
+
+# Recover it
+cryptique reveal cover_hidden.png -o secret_back.txt
+```
+
+### Options
 
 | Option | Applies to | Meaning |
 |---|---|---|
-| `-o`, `--output` | encrypt, decrypt | Where to write the result |
-| `--force` | encrypt, decrypt | Overwrite the output file if it exists |
+| `-o`, `--output` | all subcommands | Where to write the result (required for `reveal`) |
+| `--force` | all subcommands | Overwrite the output file if it exists |
 | `--no-banner` | all (place before the subcommand) | Hide the ASCII banner |
 
-The original file is never modified or deleted. Encrypting creates a new file next to it.
+```bash
+cryptique --no-banner encrypt notes.txt --force
+```
+
+Original files are never modified or deleted. Every command writes a new file.
 
 ## How it works
+
+### Encryption
 
 1. A random 16-byte **salt** is generated for every encryption.
 2. **scrypt** turns your passphrase and the salt into a 32-byte key. It is deliberately slow and memory-hungry to make guessing attacks expensive.
 3. **AES-256-GCM** encrypts the data with a random **nonce** and produces an authentication tag.
-4. The output file is laid out as: `salt | nonce | ciphertext + tag`.
+4. The output is laid out as: `salt | nonce | ciphertext + tag`.
 
-The passphrase and the key are never stored. To decrypt, the tool reads the salt from the file, re-derives the key from the passphrase you type, and verifies the tag. A wrong passphrase or a tampered file fails verification, and no output is produced.
+The passphrase and the key are never stored. To decrypt, the tool reads the salt, re-derives the key from the passphrase you type, and verifies the tag. A wrong passphrase or a tampered file fails verification, and no output is produced.
 
 **If you forget the passphrase, the data cannot be recovered.**
+
+### Steganography (LSB)
+
+Every pixel has three colour values (red, green, blue), each stored in 8 bits. Changing the last bit of a value shifts it by at most 1, which the eye cannot see. `hide` overwrites the last bit of consecutive colour values with the bits of your data.
+
+1. The secret file is encrypted first, so what gets hidden looks like random noise.
+2. A 4-byte header stores the length, so `reveal` knows where the data ends.
+3. The length header and the encrypted bytes are written into the image's colour values, one bit per value.
+4. The result is saved as a PNG, which stores every pixel exactly.
+
+**Capacity** is `width x height x 3` bits. For example, a 3840 x 2160 image can hold about 3.1 MB. If the secret is too large for the image, `hide` stops with an error.
+
+### Limits
+
+- Output must be **PNG**. JPEG is lossy and would destroy the hidden data, and so would resizing or re-saving the image as JPEG.
+- LSB hiding is simple and can be detected with steganalysis tools. The real protection comes from the encryption layer underneath, not from the hiding.
 
 ## Project layout
 
@@ -73,7 +104,8 @@ Cryptique/
 │   ├── banner.py     # startup banner (stderr, terminal only)
 │   ├── cipher.py     # AES-256-GCM encrypt/decrypt and file helpers
 │   ├── cli.py        # argparse CLI and entry point
-│   └── kdf.py        # scrypt key derivation
+│   ├── kdf.py        # scrypt key derivation
+│   └── stego.py      # LSB embed/extract
 ├── docs/
 │   └── LEARNING_LOG.md
 ├── pyproject.toml
@@ -84,14 +116,15 @@ Cryptique/
 ## Notes on behavior
 
 - The passphrase prompt is hidden and never appears in shell history.
+- Encrypt and hide ask for the passphrase twice, because a typo would lock you out permanently.
 - The banner prints to stderr and only in an interactive terminal, so piping or scripting the tool stays clean.
 - Ctrl+C exits with a short "Cancelled." message and exit code 130.
 
 ## Roadmap
 
-- `stego` subcommands: embed and extract data in images using LSB
-- `secure` subcommand: encrypt, then embed, in one step
-- Tests for the cipher and CLI
+- Automated tests for the cipher, stego and CLI
+- A `capacity` command to check how much an image can hold
+- Spreading the hidden bits across the image in a passphrase-keyed order
 
 ## License
 

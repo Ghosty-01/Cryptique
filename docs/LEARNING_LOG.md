@@ -130,3 +130,61 @@ Cipher half of the toolkit is complete: passphrase to key to encrypted file, usa
 
 ### Next
 Stego half: how LSB embedding and extraction work, then the `stego` subcommand, then the combined `secure` pipeline.
+
+
+
+
+## Day 5: LSB steganography and the hide/reveal pipeline (4 Dec 2026)
+
+### Goal
+Add the steganography half: hide data inside an image, get it back out, and connect it to the encryption from Days 2 to 4.
+
+### What I built
+- `cryptique/stego.py` with four functions:
+  - `bytes_to_bits` and `bits_to_bytes`: convert between bytes and lists of 0/1 bits.
+  - `embed(image_path, data, output_path)`: hides bytes in the least significant bits of an image's colour values.
+  - `extract(image_path)`: reads the hidden bytes back out.
+- Two new CLI subcommands in `cryptique/cli.py`:
+  - `hide <image> <secret>`: encrypts the secret file, then embeds the encrypted bytes in a PNG.
+  - `reveal <image> -o <output>`: extracts the bytes, then decrypts them back into the original file.
+- Added `pillow` to `pyproject.toml` and `requirements.txt`.
+
+### Concepts learned
+1. **Encryption vs steganography.** Encryption hides what a message says. Steganography hides the fact that a message exists. Using both gives two layers.
+2. **A byte is 8 switches.** Each position has a value (128, 64, 32, 16, 8, 4, 2, 1) and the number is the sum of the switches that are ON. The letter `H` (72) is `0 1 0 0 1 0 0 0`.
+3. **LSB (least significant bit).** The last switch is worth 1, so flipping it changes a colour value by at most 1, which the eye cannot see. Hiding data means overwriting only that last switch.
+4. **How embedding works.** `flat[i] & 0xFE` turns the last switch OFF, then `| bit` sets it to the secret bit. Extracting reads `flat[i] & 1`.
+5. **Capacity.** Each pixel has 3 colour values and each holds 1 bit. Capacity in bits is width x height x 3. My 3840 x 2160 image holds 24,883,200 bits, about 3.1 MB.
+6. **The length header.** The extractor cannot tell where the secret ends, so the first 4 bytes store the message length, like a label on the box.
+7. **Lossless formats only.** JPEG is lossy: it approximates pixel values to shrink the file, which scrambles the exact last bits. PNG keeps every value exactly, so output is always saved as PNG.
+8. **Encrypt first, then embed.** Ciphertext looks like random noise, so the changed bits blend in, and anyone who does find the data still cannot read it.
+9. **A value only changes if its last switch disagrees with the secret bit.** That is why only some of the first pixels changed in my test.
+
+### Problems hit and how I fixed them
+| Problem | Cause | Fix |
+|---|---|---|
+| Bit-shift lines (`>>`, `<<`) were confusing | Abstract notation | Learned them as "reading and adding the switch row" and treated the shifts as the computer's shortcut |
+| `pyproject.toml` had a second `dependencies` block at the bottom | New block was added instead of editing the existing list | Added `"pillow"` inside the `[project]` dependencies list and deleted the stray block, then re-ran `pip install -e .` |
+| Test script used the wrong image name | Example used `photo.png`, my file is `Arcane.png` | Matched the filename exactly (Linux is case-sensitive) |
+
+### Test results
+- `bytes_to_bits(b"Hi")` gave the 16 expected bits and `bits_to_bytes` rebuilt `b'Hi'`.
+- `embed` on `Arcane.png` changed pixel values by at most 1, for example `(15, 30, 37)` became `(14, 30, 36)`.
+- `extract` on the embedded image returned `b'Hello'`.
+- Full pipeline: `hide` then `reveal` returned the original secret text.
+
+### Useful commands
+```
+cryptique hide Arcane.png secret.txt -o Arcane_hidden.png
+cryptique reveal Arcane_hidden.png -o secret_back.txt
+```
+
+### Limits worth remembering
+- LSB hiding is simple and can be detected by analysis tools. The real protection comes from the encryption underneath, not from the hiding.
+- The output must be PNG. Re-saving, resizing or converting the image to JPEG destroys the hidden data.
+- A secret can only be as large as the image's capacity, minus the header and the encryption overhead.
+
+### Next
+- Error tests: wrong passphrase on `reveal`, and `reveal` on an image with nothing hidden.
+- Unit tests for the cipher and stego modules.
+- Ideas: a `capacity` command, and spreading bits across the image in a passphrase-keyed order instead of straight from the top-left.
