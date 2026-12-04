@@ -1,20 +1,25 @@
 import argparse
-import getpass
-import os
 import sys
 
+from cryptique.actions import (
+    CryptiqueError,
+    decrypt_action,
+    encrypt_action,
+    hide_action,
+    reveal_action,
+)
 from cryptique.banner import show_banner
-from cryptique.cipher import encrypt, decrypt, encrypt_file, decrypt_file
-from cryptique.stego import embed, extract
+from cryptique.interactive import start
 
 
 def build_parser():
     parser = argparse.ArgumentParser(
         prog="cryptique",
-        description="Encrypt files, and hide them inside images.",
+        description="Encrypt files, and hide them inside images. "
+                    "Run with no command to open the interactive menu.",
     )
     parser.add_argument("--no-banner", action="store_true", help="Hide the startup banner")
-    sub = parser.add_subparsers(dest="command", required=True)
+    sub = parser.add_subparsers(dest="command")
 
     enc = sub.add_parser("encrypt", help="Encrypt a file")
     enc.add_argument("input", help="Path of the file to encrypt")
@@ -40,80 +45,31 @@ def build_parser():
     return parser
 
 
-def prompt_passphrase(confirm=False):
-    passphrase = getpass.getpass("Passphrase: ")
-    if not passphrase:
-        sys.exit("Error: passphrase cannot be empty.")
-    if confirm:
-        again = getpass.getpass("Confirm passphrase: ")
-        if passphrase != again:
-            sys.exit("Error: passphrases do not match.")
-    return passphrase
-
-
-def check_overwrite(path, force):
-    if os.path.exists(path) and not force:
-        sys.exit(f"Error: {path} already exists. Use --force to overwrite.")
-
-
 def run():
     args = build_parser().parse_args()
+
+    if args.command is None:
+        start(banner=not args.no_banner)
+        return
 
     if not args.no_banner:
         show_banner()
 
-    if args.command == "encrypt":
-        output = args.output or args.input + ".enc"
-        check_overwrite(output, args.force)
-        passphrase = prompt_passphrase(confirm=True)
-        try:
-            encrypt_file(args.input, output, passphrase)
-        except FileNotFoundError:
-            sys.exit(f"Error: file not found: {args.input}")
-        print(f"Encrypted -> {output}")
-
-    elif args.command == "decrypt":
-        output = args.output or args.input.removesuffix(".enc") + ".dec"
-        check_overwrite(output, args.force)
-        passphrase = prompt_passphrase()
-        try:
-            decrypt_file(args.input, output, passphrase)
-        except ValueError as e:
-            sys.exit(f"Error: {e}")
-        except FileNotFoundError:
-            sys.exit(f"Error: file not found: {args.input}")
-        print(f"Decrypted -> {output}")
-
-    elif args.command == "hide":
-        output = args.output or os.path.splitext(args.image)[0] + "_hidden.png"
-        if not output.lower().endswith(".png"):
-            sys.exit("Error: output must be a .png file (JPEG would destroy the hidden data).")
-        check_overwrite(output, args.force)
-        passphrase = prompt_passphrase(confirm=True)
-        try:
-            with open(args.secret, "rb") as f:
-                data = f.read()
-            blob = encrypt(data, passphrase)
-            embed(args.image, blob, output)
-        except FileNotFoundError as e:
-            sys.exit(f"Error: file not found: {e.filename}")
-        except ValueError as e:
-            sys.exit(f"Error: {e}")
-        print(f"Hidden -> {output}")
-
-    elif args.command == "reveal":
-        check_overwrite(args.output, args.force)
-        passphrase = prompt_passphrase()
-        try:
-            blob = extract(args.image)
-            data = decrypt(blob, passphrase)
-        except FileNotFoundError:
-            sys.exit(f"Error: file not found: {args.image}")
-        except ValueError as e:
-            sys.exit(f"Error: {e}")
-        with open(args.output, "wb") as f:
-            f.write(data)
-        print(f"Revealed -> {args.output}")
+    try:
+        if args.command == "encrypt":
+            out = encrypt_action(args.input, args.output, args.force)
+            print(f"Encrypted -> {out}")
+        elif args.command == "decrypt":
+            out = decrypt_action(args.input, args.output, args.force)
+            print(f"Decrypted -> {out}")
+        elif args.command == "hide":
+            out = hide_action(args.image, args.secret, args.output, args.force)
+            print(f"Hidden -> {out}")
+        elif args.command == "reveal":
+            out = reveal_action(args.image, args.output, args.force)
+            print(f"Revealed -> {out}")
+    except CryptiqueError as e:
+        sys.exit(f"Error: {e}")
 
 
 def main():
