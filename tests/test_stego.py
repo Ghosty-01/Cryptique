@@ -105,3 +105,13 @@ def test_extract_from_image_without_hidden_data(tmp_path):
 
     with pytest.raises(ValueError):
         extract(str(src))
+
+
+
+def test_extract_from_tiny_image(tmp_path):
+    # a 3 x 3 image has only 27 values, fewer than the 32 the length label needs
+    src = tmp_path / "tiny.png"
+    make_image(src, size=(3, 3))
+
+    with pytest.raises(ValueError):
+        extract(str(src))

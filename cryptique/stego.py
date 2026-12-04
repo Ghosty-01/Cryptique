@@ -47,6 +47,9 @@ def embed(image_path: str, data: bytes, output_path: str) -> None:
 def extract(image_path: str) -> bytes:
     img = Image.open(image_path).convert("RGB")
     flat = img.tobytes()
+    if len(flat) < HEADER_SIZE * 8:
+        raise ValueError("No valid hidden data found in this image.")
+
 
     # 1. Read the label: the last switch of the first 32 values
     header_bits = [flat[i] & 1 for i in range(HEADER_SIZE * 8)]
