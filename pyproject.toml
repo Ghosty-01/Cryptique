@@ -13,6 +13,10 @@ dependencies = [
     "pillow",
 ]
 
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
 [project.scripts]
 cryptique = "cryptique.cli:main"
 
