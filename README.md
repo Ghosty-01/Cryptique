@@ -13,7 +13,7 @@ A command-line toolkit for protecting data with a passphrase. It encrypts files 
 | CLI: `encrypt`, `decrypt` | Done |
 | Stego: LSB embed/extract in PNG images | Done |
 | CLI: `hide`, `reveal` (encrypt + embed pipeline) | Done |
-| Automated tests | Planned |
+| Automated tests (pytest, 25 tests) | Done |
 
 ## Install
 
@@ -95,6 +95,15 @@ Every pixel has three colour values (red, green, blue), each stored in 8 bits. C
 - Output must be **PNG**. JPEG is lossy and would destroy the hidden data, and so would resizing or re-saving the image as JPEG.
 - LSB hiding is simple and can be detected with steganalysis tools. The real protection comes from the encryption layer underneath, not from the hiding.
 
+## Running the tests
+
+```bash
+pip install -e ".[dev]"
+python -m pytest -v
+```
+
+The suite covers the cipher (round trips, wrong passphrase, tampering, no plaintext in the output), the steganography (round trips, pixel changes of at most 1, capacity limits) and the full hide and reveal pipeline. Tests build their own small images, so they need no sample files.
+
 ## Project layout
 
 ```
@@ -108,6 +117,10 @@ Cryptique/
 │   └── stego.py      # LSB embed/extract
 ├── docs/
 │   └── LEARNING_LOG.md
+├── tests/
+│   ├── test_cipher.py
+│   ├── test_pipeline.py
+│   └── test_stego.py
 ├── pyproject.toml
 ├── requirements.txt
 └── README.md
@@ -122,7 +135,8 @@ Cryptique/
 
 ## Roadmap
 
-- Automated tests for the cipher, stego and CLI
+- Interactive mode: running `cryptique` with no subcommand clears the screen, shows the banner, and opens a menu
+- Automated tests for the CLI layer itself
 - A `capacity` command to check how much an image can hold
 - Spreading the hidden bits across the image in a passphrase-keyed order
 

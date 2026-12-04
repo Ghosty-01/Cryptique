@@ -189,3 +189,57 @@ cryptique reveal Arcane_hidden.png -o secret_back.txt
 - Error tests: wrong passphrase on `reveal`, and `reveal` on an image with nothing hidden.
 - Unit tests for the cipher and stego modules.
 - Ideas: a `capacity` command, and spreading bits across the image in a passphrase-keyed order instead of straight from the top-left.
+
+
+
+
+## Day 6: Automated tests with pytest (4 Dec 2026)
+
+### Goal
+Lock down everything built so far with automated tests, so future changes (like the interactive mode) cannot silently break the cipher or the steganography.
+
+### What I built
+- `tests/test_stego.py` (11 tests): bit helpers, `embed` and `extract`.
+- `tests/test_cipher.py` (11 tests): `encrypt`, `decrypt`, `encrypt_file`, `decrypt_file`.
+- `tests/test_pipeline.py` (3 tests): the full hide and reveal path, with no CLI involved.
+- Added `pytest` as a development-only dependency under `[project.optional-dependencies]` in `pyproject.toml`.
+- Result: **25 tests, all passing, in under 4 seconds.**
+
+### Concepts learned
+1. **What a test is.** A small function that runs my code with a known input and checks the result. It replaces the manual commands I used to type to check things by hand.
+2. **Naming.** Test files start with `test_` and so do test functions. That is how `pytest` finds them.
+3. **`assert`.** Says "this must be true". If it is not, the test fails and `pytest` shows exactly which check broke.
+4. **Round-trip tests.** Turn data into something else and back, and it must come out identical. Used for bits, hidden data and encryption.
+5. **`tmp_path`.** A pytest feature that gives each test its own temporary folder and deletes it afterwards, so no test files pile up in the project.
+6. **`pytest.raises(ValueError)`.** Passes only if that error actually happens. It proves the safety checks work: wrong passphrase, tampered data, too-short data, secret too big for the image.
+7. **Building test data on the spot.** The tests create tiny images with Pillow instead of depending on `Arcane.png`, so they run anywhere.
+8. **Testing the security claims.** The cipher tests prove the promises made in the README: a wrong passphrase fails, a single flipped bit is detected, the plaintext never appears in the output, and the same input encrypts differently every time because of the fresh salt and nonce.
+9. **A test can reveal a bug.** `test_wrong_passphrase_leaves_no_output_file` could have failed if `decrypt_file` created the output before decrypting. It passed, so that is now proven instead of assumed.
+
+### A limit of the design, found while writing tests
+`extract` cannot always tell "no hidden data" from "an empty message". A solid-colour image with all-even values has zeros in every last bit, so it reads as a hidden message of length 0. In the real pipeline the encryption layer catches this afterwards, because the extracted bytes fail authentication. An all-white image is used in the test because its last bits are all ones, which gives a length too large to fit and triggers the error.
+
+### Test coverage
+| File | Tests | What it checks |
+|---|---|---|
+| `test_stego.py` | 11 | Bit conversion, embed/extract round trips (text, empty, all 256 byte values), pixels change by at most 1, original image untouched, oversize data rejected |
+| `test_cipher.py` | 11 | Round trips, wrong passphrase, tampering, short data, plaintext not visible, unique output each time, file helpers, no partial output file |
+| `test_pipeline.py` | 3 | Hide and reveal round trip, wrong passphrase on reveal, secret too big for the image |
+
+### Useful commands
+```
+pip install -e ".[dev]"      # install the project plus pytest
+python -m pytest -v          # run every test, one line each
+python -m pytest -x          # stop at the first failure
+python -m pytest tests/test_cipher.py   # run one file
+```
+
+### Git
+- Add pytest suite for cipher, stego and hide/reveal pipeline
+- `.pytest_cache/` belongs in `.gitignore`
+
+### Status
+Core is complete and tested: encryption, steganography, the CLI commands and the hide/reveal pipeline. The CLI layer itself (argument parsing, prompts) is covered by manual tests, not automated ones.
+
+### Next
+Day 7: Metasploit-style interactive mode. Running `cryptique` with no subcommand clears the screen, shows the banner, and opens a menu. The existing commands keep working for scripting. The tests will show right away if reshaping `cli.py` breaks anything.
