@@ -167,6 +167,8 @@ Cryptique/
 - A `capacity` command to check how much an image can hold
 - Spreading the hidden bits across the image in a passphrase-keyed order
 
+
+
 ## License
 
-Not yet chosen.
+MIT. See [LICENSE](LICENSE).
