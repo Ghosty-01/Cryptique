@@ -243,3 +243,51 @@ Core is complete and tested: encryption, steganography, the CLI commands and the
 
 ### Next
 Day 7: Metasploit-style interactive mode. Running `cryptique` with no subcommand clears the screen, shows the banner, and opens a menu. The existing commands keep working for scripting. The tests will show right away if reshaping `cli.py` breaks anything.
+
+
+## Day 7: Interactive menu mode (5 Dec 2026)
+
+### Goal
+Make Cryptique work like a real terminal application: type `cryptique`, the app opens in its own screen with the banner on top, and I choose actions from a menu instead of typing full commands. The existing commands must keep working for scripting.
+
+### What I built
+- `cryptique/interactive.py`: the menu loop, with prompts for file names, default output names, and a y/N question before overwriting.
+- `cryptique/actions.py`: one shared copy of the encrypt, decrypt, hide and reveal logic, used by both the command line and the menu.
+- `cryptique/cli.py`: now a thin layer. With no subcommand it opens the menu, otherwise it calls the matching action.
+- `cryptique/banner.py`: added "Created by Ghosty" under the tagline.
+
+### Concepts learned
+1. **Raise errors instead of exiting.** The old code called `sys.exit(...)` on every problem, which is right for a command but would close the whole app on the first typo inside a menu. `actions.py` raises a custom `CryptiqueError` instead. The command line catches it and exits with the message, and the menu catches it, prints the message and returns to the menu.
+2. **One copy of the logic, two front ends.** Moving the real work into `actions.py` means the command line and the menu cannot drift apart, and a fix in one place fixes both.
+3. **Subcommand optional.** Removing `required=True` from `add_subparsers` lets `cryptique` run with no command, which is the signal to open the menu.
+4. **`isatty()` check.** A menu needs a real person at a real terminal. If input or output is piped or scripted, the program exits with a hint to use a subcommand.
+5. **ANSI escape codes.** `\033[2J` clears the screen and `\033[H` moves the cursor to the top-left. They are special text the terminal interprets instead of displaying.
+6. **Output buffering.** Python holds `print(..., end="")` output back until a newline or a flush. My clear command waited in the buffer while the banner (sent to stderr, which is not held back) appeared first, so the clear fired afterwards and wiped the banner. The fix is `flush=True`, which forces the text out immediately and fixes the order.
+7. **The alternate screen.** Programs like `htop`, `nano`, `vim` and `less` switch the terminal to a second screen with `\033[?1049h` and back with `\033[?1049l`. Inside it there is no scrollback, and leaving restores the previous terminal exactly. Metasploit only clears the screen. The separate-terminal feel comes from the alternate screen.
+8. **Always restore the terminal.** Switching back is in a `finally` block, so Ctrl+C or an unexpected error cannot leave the terminal stuck on the alternate screen. If it ever does get stuck, typing `reset` fixes it.
+9. **Details that make it feel polished.** Enter accepts a suggested default, dragged-and-dropped paths have their quotes stripped, and Ctrl+C during an action cancels just that action.
+
+### Problems hit and how I fixed them
+| Problem | Cause | Fix |
+|---|---|---|
+| Banner hidden when the menu opened | Clear command sat in the stdout buffer and fired after the banner printed to stderr | `flush=True` on the clear command |
+| Earlier screens visible when scrolling up | Clearing the screen is not the same as a separate screen | Switched to the alternate screen, restored in `finally` |
+| `sys.exit` inside shared logic would close the menu | Errors ended the whole program | Custom `CryptiqueError` raised by `actions.py` and handled by each front end |
+
+### Test results
+- `python -m pytest`: all 25 tests still pass after the refactor.
+- Menu: encrypt, decrypt, hide and reveal all work; a missing file or wrong passphrase shows an error and returns to the menu.
+- Command line: `cryptique encrypt ...`, `cryptique reveal ...` and `--no-banner` behave as before.
+
+### Git
+- Move encrypt/decrypt/hide/reveal logic into shared actions module
+- Add interactive menu mode with alternate screen and author credit
+
+### Status
+Feature-complete for the original plan: passphrase encryption, LSB steganography, a tested core, an installable command and a full-screen interactive mode.
+
+### Next
+- Automated tests for the CLI and interactive layers.
+- Optional polish: arrow-key menus (`questionary`) or coloured panels (`rich`).
+- Final README screenshot or demo, then the `CODE_WALKTHROUGH.md` file with every module's code and an explanation.
+

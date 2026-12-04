@@ -13,6 +13,7 @@ A command-line toolkit for protecting data with a passphrase. It encrypts files 
 | CLI: `encrypt`, `decrypt` | Done |
 | Stego: LSB embed/extract in PNG images | Done |
 | CLI: `hide`, `reveal` (encrypt + embed pipeline) | Done |
+| Interactive menu mode | Done |
 | Automated tests (pytest, 25 tests) | Done |
 
 ## Install
@@ -30,6 +31,26 @@ pip install -e .
 After this, the `cryptique` command is available whenever the virtual environment is active.
 
 ## Usage
+
+### Interactive mode
+
+```bash
+cryptique
+```
+
+Running `cryptique` with no command opens a full-screen menu, like `htop` or `nano`. The terminal switches to its own screen, the banner appears at the top, and you choose an action:
+
+```
+   1) Encrypt a file
+   2) Decrypt a file
+   3) Hide a file in an image
+   4) Reveal a file from an image
+   5) Quit
+```
+
+The menu asks for file names, suggests a default output name (press Enter to accept it), and asks before overwriting. A mistake such as a missing file or a wrong passphrase shows an error and returns to the menu instead of closing the app. Quitting restores your terminal exactly as it was.
+
+The commands below still work for scripting and one-off use.
 
 ### Encrypt and decrypt files
 
@@ -110,9 +131,11 @@ The suite covers the cipher (round trips, wrong passphrase, tampering, no plaint
 Cryptique/
 ├── cryptique/
 │   ├── __init__.py
+│   ├── actions.py    # shared encrypt/decrypt/hide/reveal logic
 │   ├── banner.py     # startup banner (stderr, terminal only)
 │   ├── cipher.py     # AES-256-GCM encrypt/decrypt and file helpers
 │   ├── cli.py        # argparse CLI and entry point
+│   ├── interactive.py # full-screen interactive menu
 │   ├── kdf.py        # scrypt key derivation
 │   └── stego.py      # LSB embed/extract
 ├── docs/
@@ -132,11 +155,12 @@ Cryptique/
 - Encrypt and hide ask for the passphrase twice, because a typo would lock you out permanently.
 - The banner prints to stderr and only in an interactive terminal, so piping or scripting the tool stays clean.
 - Ctrl+C exits with a short "Cancelled." message and exit code 130.
+- The interactive menu needs a real terminal. If input or output is piped, it exits with a hint to use a subcommand instead.
+- In the menu, Ctrl+C during an action cancels just that action and returns to the menu.
 
 ## Roadmap
 
-- Interactive mode: running `cryptique` with no subcommand clears the screen, shows the banner, and opens a menu
-- Automated tests for the CLI layer itself
+- Automated tests for the CLI and interactive layers
 - A `capacity` command to check how much an image can hold
 - Spreading the hidden bits across the image in a passphrase-keyed order
 
