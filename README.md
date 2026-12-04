@@ -152,6 +152,10 @@ Cryptique/
 └── README.md
 ```
 
+For a full explanation of every module, see [`docs/CODE_WALKTHROUGH.md`](docs/CODE_WALKTHROUGH.md).
+
+
+
 ## Notes on behavior
 
 - The passphrase prompt is hidden and never appears in shell history.
