@@ -34,6 +34,9 @@ After this, the `cryptique` command is available whenever the virtual environmen
 
 ### Interactive mode
 
+![Cryptique menu](docs/menu.png)
+
+
 ```bash
 cryptique
 ```
