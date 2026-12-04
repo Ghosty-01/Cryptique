@@ -11,6 +11,10 @@ BANNER = r"""
 
 TAGLINE = "scrypt + AES-256-GCM  |  encrypt files with a passphrase"
 
+BOLD = "\033[1m"
+CREDIT = "Created by"
+AUTHOR = "Ghosty"
+
 CYAN = "\033[96m"
 DIM = "\033[2m"
 RESET = "\033[0m"
@@ -20,4 +24,6 @@ def show_banner():
     # Only show in an interactive terminal, and keep stdout clean
     if not sys.stderr.isatty():
         return
-    print(f"{CYAN}{BANNER}{RESET}{DIM}{TAGLINE}{RESET}\n", file=sys.stderr)
+    print(f"{CYAN}{BANNER}{RESET}", file=sys.stderr)
+    print(f"   {DIM}{TAGLINE}{RESET}", file=sys.stderr)
+    print(f"   {DIM}{CREDIT}{RESET} {BOLD}{CYAN}{AUTHOR}{RESET}\n", file=sys.stderr)
