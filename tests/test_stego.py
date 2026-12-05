@@ -1,7 +1,8 @@
 import pytest
 from PIL import Image
 
-from cryptique.stego import bytes_to_bits, bits_to_bytes, embed, extract
+
+from cryptique.stego import bytes_to_bits, bits_to_bytes, embed, extract, image_capacity
 
 
 def make_image(path, size=(20, 20), color=(100, 150, 200)):
@@ -115,3 +116,9 @@ def test_extract_from_tiny_image(tmp_path):
 
     with pytest.raises(ValueError):
         extract(str(src))
+
+
+def test_image_capacity(tmp_path):
+    src = tmp_path / "cover.png"
+    make_image(src)                        # 20 x 20 = 1200 bits = 150 bytes
+    assert image_capacity(str(src)) == 146   # minus the 4-byte header

@@ -2,6 +2,7 @@ import sys
 
 import pytest
 
+from PIL import Image
 from cryptique import cli
 from cryptique.interactive import start
 
@@ -37,3 +38,12 @@ def test_menu_refuses_to_run_without_a_terminal():
     # under pytest there is no real terminal, so the menu must refuse to open
     with pytest.raises(SystemExit):
         start()
+
+
+def test_cli_capacity_prints_sizes(tmp_path, monkeypatch, capsys):
+    img = tmp_path / "cover.png"
+    Image.new("RGB", (20, 20), (1, 2, 3)).save(img, format="PNG")
+
+    run_cli(monkeypatch, "capacity", str(img))
+
+    assert "102 bytes" in capsys.readouterr().out

@@ -1,8 +1,9 @@
 import getpass
 import os
 
-from cryptique.cipher import encrypt, decrypt, encrypt_file, decrypt_file
-from cryptique.stego import embed, extract
+from cryptique.cipher import NONCE_SIZE, TAG_SIZE, encrypt, decrypt, encrypt_file, decrypt_file
+from cryptique.kdf import SALT_SIZE
+from cryptique.stego import embed, extract, image_capacity
 
 
 class CryptiqueError(Exception):
@@ -82,3 +83,30 @@ def reveal_action(image, output, force=False):
     with open(output, "wb") as f:
         f.write(data)
     return output
+
+
+
+
+
+ENCRYPTION_OVERHEAD = SALT_SIZE + NONCE_SIZE + TAG_SIZE   # 44 bytes
+
+
+def human_size(n):
+    if n < 1024:
+        return f"{n} bytes"
+    exact = n
+    for unit in ("KB", "MB", "GB"):
+        n /= 1024
+        if n < 1024 or unit == "GB":
+            return f"{n:.1f} {unit} ({exact:,} bytes)"
+
+
+
+def capacity_action(image):
+    """Return (raw capacity, largest secret you can hide) in bytes."""
+    require_file(image)
+    try:
+        raw = image_capacity(image)
+    except OSError as e:
+        raise CryptiqueError(str(e))
+    return raw, max(0, raw - ENCRYPTION_OVERHEAD)

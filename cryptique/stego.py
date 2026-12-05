@@ -63,3 +63,11 @@ def extract(image_path: str) -> bytes:
     # 3. Read exactly that many bits after the label
     bits = [flat[i] & 1 for i in range(HEADER_SIZE * 8, total_bits)]
     return bits_to_bytes(bits)
+
+
+
+
+def image_capacity(image_path: str) -> int:
+    """Bytes of data an image can hold, after the 4-byte length header."""
+    img = Image.open(image_path)
+    return max(0, (img.width * img.height * 3) // 8 - HEADER_SIZE)

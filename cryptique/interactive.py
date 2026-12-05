@@ -3,9 +3,11 @@ import sys
 
 from cryptique.actions import (
     CryptiqueError,
+    capacity_action,
     decrypt_action,
     encrypt_action,
     hide_action,
+    human_size,
     reveal_action,
 )
 from cryptique.banner import show_banner
@@ -18,7 +20,8 @@ MENU = """
    2) Decrypt a file
    3) Hide a file in an image
    4) Reveal a file from an image
-   5) Quit
+   5) Check how much an image can hold
+   6) Quit
 """
 
 
@@ -93,8 +96,15 @@ def do_reveal():
     print(f"\n   Revealed -> {result}")
 
 
-ACTIONS = {"1": do_encrypt, "2": do_decrypt, "3": do_hide, "4": do_reveal}
+def do_capacity():
+    image = ask("Image to check")
+    raw, usable = capacity_action(image)
+    print(f"\n   Raw capacity:   {human_size(raw)}")
+    print(f"   Largest secret: {human_size(usable)}  (after encryption overhead)")
 
+
+
+ACTIONS = {"1": do_encrypt, "2": do_decrypt, "3": do_hide, "4": do_reveal, "5": do_capacity}
 
 def run_action(action):
     print()
@@ -123,12 +133,12 @@ def start(banner=True):
             print(MENU)
             choice = input("   Choose an option: ").strip().lower()
 
-            if choice in ("5", "q", "quit", "exit"):
+            if choice in ("6", "q", "quit", "exit"):
                 break
             elif choice in ACTIONS:
                 run_action(ACTIONS[choice])
             else:
-                print("\n   Invalid choice. Pick a number from 1 to 5.")
+                print("\n   Invalid choice. Pick a number from 1 to 6.")
                 pause()
     except EOFError:        # Ctrl+D
         pass

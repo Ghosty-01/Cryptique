@@ -3,9 +3,11 @@ import sys
 
 from cryptique.actions import (
     CryptiqueError,
+    capacity_action,
     decrypt_action,
     encrypt_action,
     hide_action,
+    human_size,
     reveal_action,
 )
 from cryptique.banner import show_banner
@@ -42,6 +44,9 @@ def build_parser():
     reveal.add_argument("-o", "--output", required=True, help="Where to write the revealed file")
     reveal.add_argument("--force", action="store_true", help="Overwrite existing output")
 
+    cap = sub.add_parser("capacity", help="Show how much data an image can hide")
+    cap.add_argument("image", help="Image to check")
+
     return parser
 
 
@@ -68,6 +73,10 @@ def run():
         elif args.command == "reveal":
             out = reveal_action(args.image, args.output, args.force)
             print(f"Revealed -> {out}")
+        elif args.command == "capacity":
+            raw, usable = capacity_action(args.image)
+            print(f"Raw capacity:   {human_size(raw)}")
+            print(f"Largest secret: {human_size(usable)}  (after encryption overhead)")            
     except CryptiqueError as e:
         sys.exit(f"Error: {e}")
 

@@ -3,6 +3,7 @@ from PIL import Image
 
 from cryptique.actions import (
     CryptiqueError,
+    capacity_action,
     decrypt_action,
     encrypt_action,
     hide_action,
@@ -158,3 +159,21 @@ def test_reveal_missing_image(tmp_path, monkeypatch):
     set_passphrase(monkeypatch, "pass")
     with pytest.raises(CryptiqueError):
         reveal_action(str(tmp_path / "nope.png"), str(tmp_path / "out.txt"))
+
+
+def test_capacity_matches_what_hide_accepts(tmp_path, monkeypatch):
+    set_passphrase(monkeypatch, "pass")
+    img = tmp_path / "cover.png"
+    make_image(img, size=(20, 20))
+
+    raw, usable = capacity_action(str(img))
+    assert (raw, usable) == (146, 102)
+
+    fits = tmp_path / "fits.txt"
+    fits.write_bytes(b"x" * usable)
+    hide_action(str(img), str(fits), str(tmp_path / "hidden.png"))    # fits exactly
+
+    too_big = tmp_path / "big.txt"
+    too_big.write_bytes(b"x" * (usable + 1))
+    with pytest.raises(CryptiqueError):
+        hide_action(str(img), str(too_big), str(tmp_path / "hidden2.png"))
