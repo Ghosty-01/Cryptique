@@ -1,3 +1,4 @@
+import sys
 import getpass
 import os
 
@@ -10,6 +11,27 @@ class CryptiqueError(Exception):
     """A problem the user can fix: bad file, wrong passphrase, and so on."""
 
 
+COMMON_PASSPHRASES = {
+    "password", "passw0rd", "123456", "12345678", "123456789", "qwerty",
+    "letmein", "admin", "welcome", "iloveyou", "abc123", "secret", "pass",
+    "test", "cryptique",
+}
+
+
+def passphrase_warnings(passphrase):
+    """Return a list of reasons a passphrase looks weak (empty if it looks fine)."""
+    warnings = []
+    if passphrase.lower() in COMMON_PASSPHRASES:
+        warnings.append("it is a very common passphrase")
+    if len(passphrase) < 12:
+        warnings.append("it is shorter than 12 characters")
+    if passphrase.isdigit():
+        warnings.append("it contains only digits")
+    if len(set(passphrase)) <= 3:
+        warnings.append("it uses very few different characters")
+    return warnings
+
+
 def prompt_passphrase(confirm=False):
     passphrase = getpass.getpass("Passphrase: ")
     if not passphrase:
@@ -18,6 +40,16 @@ def prompt_passphrase(confirm=False):
         again = getpass.getpass("Confirm passphrase: ")
         if passphrase != again:
             raise CryptiqueError("passphrases do not match.")
+
+        warnings = passphrase_warnings(passphrase)
+        if warnings:
+            print(f"\nWarning: weak passphrase, {'; '.join(warnings)}.", file=sys.stderr)
+            print("Tip: several random words, like blue-tractor-lantern-moss, "
+                  "beat a short complicated password.", file=sys.stderr)
+            if sys.stdin.isatty():
+                answer = input("Use it anyway? [y/N]: ")
+                if answer.strip().lower() not in ("y", "yes"):
+                    raise CryptiqueError("cancelled: choose a stronger passphrase.")
     return passphrase
 
 

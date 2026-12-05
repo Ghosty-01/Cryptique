@@ -8,6 +8,7 @@ from cryptique.actions import (
     encrypt_action,
     hide_action,
     reveal_action,
+    passphrase_warnings,
 )
 
 
@@ -177,3 +178,15 @@ def test_capacity_matches_what_hide_accepts(tmp_path, monkeypatch):
     too_big.write_bytes(b"x" * (usable + 1))
     with pytest.raises(CryptiqueError):
         hide_action(str(img), str(too_big), str(tmp_path / "hidden2.png"))
+
+
+
+def test_weak_passphrases_get_warnings():
+    assert passphrase_warnings("123456")
+    assert passphrase_warnings("short")
+
+
+def test_strong_passphrase_gets_no_warnings():
+    assert passphrase_warnings("blue-tractor-lantern-moss") == []
+
+
