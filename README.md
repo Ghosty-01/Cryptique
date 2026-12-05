@@ -1,5 +1,7 @@
 # Cryptique
 
+![Tests](https://github.com/Ghosty-01/Cryptique/actions/workflows/tests.yml/badge.svg)
+
 A command-line toolkit for protecting data with a passphrase. It encrypts files using **scrypt** key derivation and **AES-256-GCM**, and it can hide the encrypted result inside a PNG image using **LSB steganography**.
 
 > Built as a learning and portfolio project. Day-by-day notes are in [`docs/LEARNING_LOG.md`](docs/LEARNING_LOG.md).
