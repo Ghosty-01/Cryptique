@@ -2,9 +2,9 @@
 
 ![Tests](https://github.com/Ghosty-01/Cryptique/actions/workflows/tests.yml/badge.svg)
 
-A command-line toolkit for protecting data with a passphrase. It encrypts files using **scrypt** key derivation and **AES-256-GCM**, and it can hide the encrypted result inside a PNG image using **LSB steganography**.
+A command-line toolkit for protecting data with a passphrase. It encrypts files using **scrypt** key derivation and **AES-256-GCM**, and it can hide the encrypted result inside a PNG image using **LSB steganography**. Use it as simple commands or as a full-screen interactive menu.
 
-> Built as a learning and portfolio project. Day-by-day notes are in [`docs/LEARNING_LOG.md`](docs/LEARNING_LOG.md).
+> Built as a learning and portfolio project. Day-by-day notes are in [`docs/LEARNING_LOG.md`](docs/LEARNING_LOG.md), and a full explanation of every module is in [`docs/CODE_WALKTHROUGH.md`](docs/CODE_WALKTHROUGH.md).
 
 ## Status
 
@@ -15,8 +15,11 @@ A command-line toolkit for protecting data with a passphrase. It encrypts files 
 | CLI: `encrypt`, `decrypt` | Done |
 | Stego: LSB embed/extract in PNG images | Done |
 | CLI: `hide`, `reveal` (encrypt + embed pipeline) | Done |
+| CLI: `capacity` (how much can an image hold) | Done |
 | Interactive menu mode | Done |
-| Automated tests (pytest, 25 tests) | Done |
+| Passphrase strength warning | Done |
+| Automated tests (pytest, 48 tests) | Done |
+| Continuous integration (GitHub Actions) | Done |
 
 ## Install
 
@@ -38,7 +41,6 @@ After this, the `cryptique` command is available whenever the virtual environmen
 
 ![Cryptique menu](docs/menu.png)
 
-
 ```bash
 cryptique
 ```
@@ -50,10 +52,11 @@ Running `cryptique` with no command opens a full-screen menu, like `htop` or `na
    2) Decrypt a file
    3) Hide a file in an image
    4) Reveal a file from an image
-   5) Quit
+   5) Check how much an image can hold
+   6) Quit
 ```
 
-The menu asks for file names, suggests a default output name (press Enter to accept it), and asks before overwriting. A mistake such as a missing file or a wrong passphrase shows an error and returns to the menu instead of closing the app. Quitting restores your terminal exactly as it was.
+The menu asks for file names, suggests a default output name (press Enter to accept it), and asks before overwriting. A progress spinner shows while slow work runs, and results appear in colour. A mistake such as a missing file or a wrong passphrase shows an error and returns to the menu instead of closing the app. Quitting restores your terminal exactly as it was.
 
 The commands below still work for scripting and one-off use.
 
@@ -78,12 +81,20 @@ cryptique hide cover.png secret.txt -o cover_hidden.png
 cryptique reveal cover_hidden.png -o secret_back.txt
 ```
 
+### Check an image's capacity
+
+```bash
+cryptique capacity cover.png
+```
+
+Shows the raw capacity and the largest secret that will fit, after the overhead added by encryption.
+
 ### Options
 
 | Option | Applies to | Meaning |
 |---|---|---|
-| `-o`, `--output` | all subcommands | Where to write the result (required for `reveal`) |
-| `--force` | all subcommands | Overwrite the output file if it exists |
+| `-o`, `--output` | encrypt, decrypt, hide, reveal | Where to write the result (required for `reveal`) |
+| `--force` | encrypt, decrypt, hide, reveal | Overwrite the output file if it exists |
 | `--no-banner` | all (place before the subcommand) | Hide the ASCII banner |
 
 ```bash
@@ -114,12 +125,14 @@ Every pixel has three colour values (red, green, blue), each stored in 8 bits. C
 3. The length header and the encrypted bytes are written into the image's colour values, one bit per value.
 4. The result is saved as a PNG, which stores every pixel exactly.
 
-**Capacity** is `width x height x 3` bits. For example, a 3840 x 2160 image can hold about 3.1 MB. If the secret is too large for the image, `hide` stops with an error.
+**Capacity** is `width x height x 3` bits. Encryption adds 44 bytes and the length header adds 4, so the largest secret is slightly smaller than the raw capacity. For example, a 3840 x 2160 image can hold about 3.1 MB. Use `cryptique capacity` to check an image before hiding. If the secret is too large, `hide` stops with an error.
 
 ### Limits
 
 - Output must be **PNG**. JPEG is lossy and would destroy the hidden data, and so would resizing or re-saving the image as JPEG.
 - LSB hiding is simple and can be detected with steganalysis tools. The real protection comes from the encryption layer underneath, not from the hiding.
+- Whole files are read into memory, so very large files are not practical.
+- The passphrase strength warning is a quick sanity check, not a full strength meter.
 
 ## Running the tests
 
@@ -128,52 +141,56 @@ pip install -e ".[dev]"
 python -m pytest -v
 ```
 
-The suite covers the cipher (round trips, wrong passphrase, tampering, no plaintext in the output), the steganography (round trips, pixel changes of at most 1, capacity limits) and the full hide and reveal pipeline. Tests build their own small images, so they need no sample files.
+The suite covers the cipher (round trips, wrong passphrase, tampering, no plaintext in the output), the steganography (round trips, pixel changes of at most 1, capacity limits), the shared actions, the command line and the full hide and reveal pipeline. Tests build their own small images, so they need no sample files. The same tests run automatically on Python 3.10, 3.12 and 3.14 for every push through GitHub Actions.
 
 ## Project layout
 
 ```
 Cryptique/
+├── .github/
+│   └── workflows/
+│       └── tests.yml     # runs the tests on every push
 ├── cryptique/
 │   ├── __init__.py
-│   ├── actions.py    # shared encrypt/decrypt/hide/reveal logic
-│   ├── banner.py     # startup banner (stderr, terminal only)
-│   ├── cipher.py     # AES-256-GCM encrypt/decrypt and file helpers
-│   ├── cli.py        # argparse CLI and entry point
-│   ├── interactive.py # full-screen interactive menu
-│   ├── kdf.py        # scrypt key derivation
-│   └── stego.py      # LSB embed/extract
+│   ├── actions.py        # shared encrypt/decrypt/hide/reveal/capacity logic
+│   ├── banner.py         # startup banner (stderr, terminal only)
+│   ├── cipher.py         # AES-256-GCM encrypt/decrypt and file helpers
+│   ├── cli.py            # argparse CLI and entry point
+│   ├── interactive.py    # full-screen interactive menu
+│   ├── kdf.py            # scrypt key derivation
+│   ├── stego.py          # LSB embed/extract and capacity
+│   └── ui.py             # shared rich console and progress spinner
 ├── docs/
-│   └── LEARNING_LOG.md
+│   ├── CODE_WALKTHROUGH.md
+│   ├── LEARNING_LOG.md
+│   └── menu.png
 ├── tests/
+│   ├── test_actions.py
 │   ├── test_cipher.py
+│   ├── test_cli.py
 │   ├── test_pipeline.py
 │   └── test_stego.py
+├── LICENSE
 ├── pyproject.toml
 ├── requirements.txt
 └── README.md
 ```
 
-For a full explanation of every module, see [`docs/CODE_WALKTHROUGH.md`](docs/CODE_WALKTHROUGH.md).
-
-
-
 ## Notes on behavior
 
 - The passphrase prompt is hidden and never appears in shell history.
 - Encrypt and hide ask for the passphrase twice, because a typo would lock you out permanently.
-- The banner prints to stderr and only in an interactive terminal, so piping or scripting the tool stays clean.
-- Ctrl+C exits with a short "Cancelled." message and exit code 130.
+- When you create a new passphrase, weak ones (short, digits only, very common) trigger a warning and a `[y/N]` question. Decrypting never asks.
+- The banner and the progress spinner print to stderr, so piping or scripting the tool stays clean.
+- Ctrl+C exits with a short "Cancelled." message and exit code 130. Inside the menu, Ctrl+C during an action cancels just that action.
 - The interactive menu needs a real terminal. If input or output is piped, it exits with a hint to use a subcommand instead.
-- In the menu, Ctrl+C during an action cancels just that action and returns to the menu.
 
 ## Roadmap
 
-- Automated tests for the CLI and interactive layers
-- A `capacity` command to check how much an image can hold
-- Spreading the hidden bits across the image in a passphrase-keyed order
-
-
+- Passphrase-keyed pixel order, to scatter hidden bits across the image instead of filling it from the start
+- Optional arrow-key menu
+- A real passphrase strength meter
+- Tests that drive the interactive menu loop
 
 ## License
 

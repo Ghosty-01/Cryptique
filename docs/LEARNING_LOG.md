@@ -291,3 +291,73 @@ Feature-complete for the original plan: passphrase encryption, LSB steganography
 - Optional polish: arrow-key menus (`questionary`) or coloured panels (`rich`).
 - Final README screenshot or demo, then the `CODE_WALKTHROUGH.md` file with every module's code and an explanation.
 
+
+## Day 8: Finishing touches, optional features and the v0.2.0 release (5 Dec 2026)
+
+### Goal
+Turn a working project into a finished, professional repository: license, wider tests, automatic testing on GitHub, and the useful optional features, then release version 0.2.0.
+
+### What I built
+- **MIT license** (`LICENSE`).
+- **More tests**: `tests/test_actions.py` and `tests/test_cli.py` for the shared logic, argument parsing and the no-terminal guard. The suite grew from 25 to **48 tests**.
+- **`capacity` command** (command line and menu option 5): shows how much an image can hold and the largest secret that will actually fit.
+- **GitHub Actions** (`.github/workflows/tests.yml`): runs the tests on Python 3.10, 3.12 and 3.14 on every push, with a "passing" badge in the README.
+- **Passphrase strength warning**: when creating a new passphrase, weak ones get a warning and a `[y/N]` question.
+- **Menu polish with `rich`**: boxed menu, coloured results, and a progress spinner during slow work. New file `cryptique/ui.py`.
+- **A bug fix**: `extract` on an image too small to hold the length label now gives a clean error instead of crashing.
+- **Docs**: `CODE_WALKTHROUGH.md` with every module's code and explanation, a README update, and a GitHub About description with topics.
+
+### Concepts learned
+1. **Capacity and overhead.** An image holds `width x height x 3` bits. Encryption adds 44 bytes (16 salt + 12 nonce + 16 tag) and the length label adds 4, so the largest secret is smaller than the raw capacity. A test proves the reported number is exactly what `hide` accepts, and one byte more is rejected.
+2. **Rounding hides small numbers.** 44 bytes vanishes when 3,110,396 is shown as "3.0 MB", so large sizes also print the exact byte count.
+3. **`monkeypatch`.** A pytest tool that swaps something out for one test and restores it afterwards. It lets tests "type" a passphrase by replacing `getpass`.
+4. **Continuous integration.** GitHub runs the tests on its own machines for every push. A **matrix** repeats the job for several Python versions. The green **badge** shows the current status.
+5. **Dependencies must be declared.** CI installs only what `pyproject.toml` lists. A library that works on my machine but is missing from the file would fail on GitHub.
+6. **Warn, don't block.** The strength check is advice, not a rule. It only runs when a passphrase is *created*, and it is a sanity check, not a real strength meter.
+7. **Passing a function in (the `busy` hook).** The actions accept an optional `busy` function that wraps only the slow part of the work. The logic never imports `rich`, so it stays independent of how things are displayed. `nullcontext()` is the "do nothing" default.
+8. **Context managers.** Anything used in a `with` block that sets something up and cleans it up afterwards. The spinner is one.
+9. **Markup escaping.** `rich` reads square brackets as styling, so user text (file names, error messages) goes through `escape()` before printing.
+10. **Output channels.** Normal results go to stdout, while the banner and spinner go to stderr. Scripts that capture the output never receive decoration.
+11. **Releases.** A version number in `pyproject.toml`, a matching Git tag such as `v0.2.0`, and a GitHub release with notes mark a finished milestone.
+
+### Problems hit and how I fixed them
+| Problem | Cause | Fix |
+|---|---|---|
+| `ImportError: cannot import name 'umage_capacity'` | Typo in a test's import line | Corrected to `image_capacity` |
+| `SyntaxError` on an import block in `test_actions.py` | Missing comma after a name when adding `capacity_action` | Added the comma |
+| `ModuleNotFoundError: No module named 'rich'` | `rich` was added to `pyproject.toml` but not yet installed in the venv | Ran `pip install -e .` |
+| Badge showed a broken image icon | Hand-written badge address did not match the repo | Copied the generated badge from the Actions tab |
+| Capacity showed the same size for raw and usable | The 44-byte difference disappears when rounded to MB | Show the exact bytes for sizes of 1 KB and above |
+| `extract` could crash on a tiny image | Image had fewer values than the length label needs | Added a size check, plus a test |
+
+### Decisions
+- **Skipped** the "delete the original after hiding" feature. Deleting a file is not a secure wipe on modern disks, so it would give a false sense of safety, and a bug could destroy someone's only copy.
+- **Postponed** the passphrase-keyed pixel order (scattering the hidden bits across the image). It needs a change to `stego.py` that makes older hidden images unreadable, so it deserves its own release.
+- **Kept** numbered menu choices instead of arrow-key menus, which come from a library that takes over the terminal and could clash with the separate-screen handling.
+
+### Test results
+- 48 tests pass locally in about 7 seconds.
+- The GitHub Actions run is green on all three Python versions.
+- Menu: boxed layout and colours show correctly, spinner appears during slow work, and quitting restores the terminal.
+
+### Git
+- Add MIT license and tests for actions and CLI
+- Handle images too small to hold a length header in extract
+- Add code walkthrough
+- Add capacity command and menu option
+- Add GitHub Actions workflow to run tests
+- Warn about weak passphrases when creating a new one
+- Add rich menu styling and progress spinner
+- Bump version to 0.2.0 and update docs
+
+### Status
+Version 0.2.0 is feature-complete for its scope: passphrase encryption, LSB steganography with a capacity check, a full-screen styled menu, 48 automated tests, continuous integration, and complete documentation.
+
+### Next (future work)
+- Passphrase-keyed pixel order, so hidden bits are scattered instead of filling the image from the start.
+- Optional arrow-key menu.
+- A real strength meter such as `zxcvbn`.
+- Tests that drive the interactive menu loop.
+
+
+
