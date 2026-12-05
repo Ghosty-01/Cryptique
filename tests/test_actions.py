@@ -1,6 +1,7 @@
 import pytest
 from PIL import Image
 
+from contextlib import contextmanager
 from cryptique.actions import (
     CryptiqueError,
     capacity_action,
@@ -189,4 +190,23 @@ def test_weak_passphrases_get_warnings():
 def test_strong_passphrase_gets_no_warnings():
     assert passphrase_warnings("blue-tractor-lantern-moss") == []
 
+
+
+
+
+def test_busy_indicator_wraps_the_slow_work(tmp_path, monkeypatch):
+    set_passphrase(monkeypatch, "pass")
+    messages = []
+
+    @contextmanager
+    def fake_busy(message):
+        messages.append(message)
+        yield
+
+    src = tmp_path / "notes.txt"
+    src.write_text("hello")
+
+    encrypt_action(str(src), busy=fake_busy)
+
+    assert messages == ["Encrypting..."]
 

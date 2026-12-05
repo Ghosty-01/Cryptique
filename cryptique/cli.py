@@ -12,6 +12,7 @@ from cryptique.actions import (
 )
 from cryptique.banner import show_banner
 from cryptique.interactive import start
+from cryptique.ui import busy
 
 
 def build_parser():
@@ -62,21 +63,21 @@ def run():
 
     try:
         if args.command == "encrypt":
-            out = encrypt_action(args.input, args.output, args.force)
+            out = encrypt_action(args.input, args.output, args.force, busy=busy)
             print(f"Encrypted -> {out}")
         elif args.command == "decrypt":
-            out = decrypt_action(args.input, args.output, args.force)
+            out = decrypt_action(args.input, args.output, args.force, busy=busy)
             print(f"Decrypted -> {out}")
         elif args.command == "hide":
-            out = hide_action(args.image, args.secret, args.output, args.force)
+            out = hide_action(args.image, args.secret, args.output, args.force, busy=busy)
             print(f"Hidden -> {out}")
         elif args.command == "reveal":
-            out = reveal_action(args.image, args.output, args.force)
+            out = reveal_action(args.image, args.output, args.force, busy=busy)
             print(f"Revealed -> {out}")
         elif args.command == "capacity":
             raw, usable = capacity_action(args.image)
             print(f"Raw capacity:   {human_size(raw)}")
-            print(f"Largest secret: {human_size(usable)}  (after encryption overhead)")            
+            print(f"Largest secret: {human_size(usable)}  (after encryption overhead)")
     except CryptiqueError as e:
         sys.exit(f"Error: {e}")
 
