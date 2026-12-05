@@ -18,7 +18,7 @@ A command-line toolkit for protecting data with a passphrase. It encrypts files 
 
 ## Install
 
-Requires Python 3.9 or newer.
+Requires Python 3.10 or newer.
 
 ```bash
 git clone https://github.com/Ghosty-01/Cryptique.git
